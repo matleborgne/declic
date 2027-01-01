@@ -1,0 +1,5 @@
+<resources>
+    <color name="bg">#101216</color><color name="card">#1B1E25</color><color name="field">#242832</color><color name="text">#F1F3F7</color><color name="text2">#A9B0BD</color><color name="text3">#8A919F</color><color name="sep">#323744</color>
+    <color name="accent">#6C8CFF</color><color name="on_accent">#0B1230</color><color name="accent_text">#A9BCFF</color><color name="chip">#2A3455</color><color name="danger">#FF8A80</color><color name="warn_bg">#3A2E12</color><color name="warn_text">#FFDC9A</color><color name="ripple">#33FFFFFF</color>
+    <color name="toggle_off">#4A505C</color>
+</resources>

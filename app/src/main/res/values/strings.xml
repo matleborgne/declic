@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Déclic</string>
+    <string name="widget_desc">Lancer vos raccourcis depuis l\'écran d\'accueil</string>
+    <string name="a11y_sum">Détecter l\'ouverture des apps et agir à l\'écran</string>
+    <string name="a11y_desc">Déclic utilise ce service pour savoir quelle app s\'ouvre ou se ferme, verrouiller l\'écran, prendre une capture, et lire ou toucher l\'écran lorsqu\'un de vos raccourcis le demande. Rien n\'est enregistré ni envoyé.</string>
+    <string name="fgs_why">Écoute les événements choisis par l\'utilisateur (Bluetooth, Wi-Fi, batterie, écran…) pour lancer ses automatisations.</string>
+</resources>
