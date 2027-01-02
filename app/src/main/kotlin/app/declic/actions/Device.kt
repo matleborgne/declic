@@ -23,11 +23,12 @@ import app.declic.auto.A11y
 import app.declic.core.Packed
 import app.declic.core.Values
 import app.declic.sys.Access
-import app.declic.sys.Shell
+import app.declic.sys.Panels
 
 /** on / off / toggle → état voulu. */
 private fun Args.want(current: () -> Boolean) = when (o("state")) { "off" -> false; "toggle" -> !current(); else -> true }
-private val SHZ = listOf(Access.SHIZUKU)
+/** Android propose sa propre confirmation : voir Panels. */
+private fun Args.panel(id: String): Any? { Panels.set(c, id, o("state")); return null }
 
 internal fun device() {
     val state = opt("state", "État", *onOff)
@@ -43,13 +44,10 @@ internal fun device() {
         c.getSystemService(AudioManager::class.java).ringerMode = when (o("mode")) { "vibrate" -> AudioManager.RINGER_MODE_VIBRATE; "normal" -> AudioManager.RINGER_MODE_NORMAL; else -> AudioManager.RINGER_MODE_SILENT }; null
     }
     def("dnd", "Ne pas déranger", Cat.DEVICE, "do_not_disturb_on", "Ne pas déranger : {mode}", opt("mode", "Mode", "priority" to "prioritaires uniquement", "alarms" to "alarmes uniquement", "none" to "silence total", "off" to "désactiver"), needs = listOf(Access.DND), kw = "concentration focus") {
-        // Android 15 et plus : une app ne peut couper que son propre mode ; Shizuku agit sur le réglage global.
-        if (Shell.ready()) Shell.must("cmd notification set_dnd ${o("mode")}")
-        else {
-            val nm = c.getSystemService(NotificationManager::class.java)
-            if (!nm.isNotificationPolicyAccessGranted) throw IllegalStateException("Autorisez l'accès à Ne pas déranger")
-            nm.setInterruptionFilter(when (o("mode")) { "off" -> NotificationManager.INTERRUPTION_FILTER_ALL; "alarms" -> NotificationManager.INTERRUPTION_FILTER_ALARMS; "none" -> NotificationManager.INTERRUPTION_FILTER_NONE; else -> NotificationManager.INTERRUPTION_FILTER_PRIORITY })
-        }
+        // Android 15 et plus : une app ne peut couper que son propre mode, pas celui activé à la main.
+        val nm = c.getSystemService(NotificationManager::class.java)
+        if (!nm.isNotificationPolicyAccessGranted) throw IllegalStateException("Autorisez l'accès à Ne pas déranger")
+        nm.setInterruptionFilter(when (o("mode")) { "off" -> NotificationManager.INTERRUPTION_FILTER_ALL; "alarms" -> NotificationManager.INTERRUPTION_FILTER_ALARMS; "none" -> NotificationManager.INTERRUPTION_FILTER_NONE; else -> NotificationManager.INTERRUPTION_FILTER_PRIORITY })
         null
     }
     def("brightness", "Régler la luminosité", Cat.DEVICE, "brightness_6", "Régler la luminosité à {level} %", num("level", "Niveau", "50"), bool("auto", "Passer en luminosité automatique"), needs = listOf(Access.WRITE), kw = "écran") {
@@ -63,18 +61,21 @@ internal fun device() {
     def("timeout", "Mise en veille de l'écran", Cat.DEVICE, "bedtime", "Éteindre l'écran après {sec} secondes", num("sec", "Durée", "60"), needs = listOf(Access.WRITE), kw = "délai") { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, (n("sec") * 1000).toInt().coerceAtLeast(5000)); null }
     def("torch", "Lampe torche", Cat.DEVICE, "flashlight_on", "{state} la lampe torche", state, kw = "flash") { Sys.torch(c, want { Sys.torchOn }); null }
     def("vibrate", "Vibrer", Cat.DEVICE, "vibration", "Vibrer pendant {ms} ms", num("ms", "Durée", "300")) { c.getSystemService(android.os.VibratorManager::class.java).defaultVibrator.vibrate(android.os.VibrationEffect.createOneShot(n("ms").toLong().coerceIn(1, 10000), 255)); null }
-    def("dark", "Apparence", Cat.DEVICE, "dark_mode", "Passer en apparence {mode}", opt("mode", "Apparence", "yes" to "sombre", "no" to "claire", "auto" to "automatique", "toggle" to "inverse"), needs = SHZ, kw = "mode sombre nuit") {
-        val m = o("mode").let { if (it == "toggle") (if (Shell.must("cmd uimode night").contains("yes")) "no" else "yes") else it }; Shell.must("cmd uimode night $m"); null
+    def("dark", "Apparence", Cat.DEVICE, "dark_mode", "Passer en apparence {mode}", opt("mode", "Apparence", "yes" to "sombre", "no" to "claire", "toggle" to "inverse"), guided = true, kw = "mode sombre nuit") {
+        Panels.set(c, "dark", when (o("mode")) { "no" -> "off"; "toggle" -> "toggle"; "auto" -> throw IllegalStateException("L'apparence automatique se règle dans Paramètres > Écran > Thème sombre"); else -> "on" }); null
     }
-    def("saver", "Économiseur de batterie", Cat.DEVICE, "battery_full", "{state} l'économiseur de batterie", state, needs = SHZ, kw = "mode économie énergie") { Shell.must("cmd power set-mode ${if (want { c.getSystemService(PowerManager::class.java).isPowerSaveMode }) 1 else 0}"); null }
-    val secure = listOf(Access.SHIZUKU)
-    def("nightlight", "Éclairage nocturne", Cat.DEVICE, "bedtime", "{state} l'éclairage nocturne", state, needs = secure, kw = "night shift") { toggleSetting(this, "secure", "night_display_activated") }
-    def("aod", "Écran toujours actif", Cat.DEVICE, "smartphone", "{state} l'écran toujours actif", state, needs = secure, kw = "always on") { toggleSetting(this, "secure", "doze_always_on") }
-    def("a11yset", "Réglage d'accessibilité", Cat.DEVICE, "visibility", "{state} {what}", state, opt("what", "Réglage", "secure/accessibility_display_inversion_enabled" to "l'inversion des couleurs", "secure/high_text_contrast_enabled" to "le texte à contraste élevé", "secure/accessibility_captioning_enabled" to "les sous-titres", "system/master_mono" to "l'audio mono", "secure/accessibility_display_daltonizer_enabled" to "la correction des couleurs"), needs = secure, kw = "sous-titres contraste mono inversion") {
-        val (t, k) = o("what").split('/'); toggleSetting(this, t, k)
+    def("saver", "Économiseur de batterie", Cat.DEVICE, "battery_full", "{state} l'économiseur de batterie", state, guided = true, kw = "mode économie énergie") { panel("saver") }
+    def("nightlight", "Éclairage nocturne", Cat.DEVICE, "bedtime", "{state} l'éclairage nocturne", state, guided = true, kw = "night shift") { panel("nightlight") }
+    def("aod", "Écran toujours actif", Cat.DEVICE, "smartphone", "{state} l'écran toujours actif", state, guided = true, kw = "always on") { panel("aod") }
+    // Les valeurs gardent leur ancienne forme pour que les raccourcis déjà créés continuent de fonctionner.
+    def("a11yset", "Réglage d'accessibilité", Cat.DEVICE, "visibility", "{state} {what}", state, opt("what", "Réglage", "secure/accessibility_display_inversion_enabled" to "l'inversion des couleurs", "secure/high_text_contrast_enabled" to "le texte à contraste élevé", "secure/accessibility_captioning_enabled" to "les sous-titres", "system/master_mono" to "l'audio mono", "secure/accessibility_display_daltonizer_enabled" to "la correction des couleurs"), guided = true, kw = "sous-titres contraste mono inversion") {
+        panel(when (o("what")) { "secure/high_text_contrast_enabled" -> "contrast"; "secure/accessibility_captioning_enabled" -> "captions"; "system/master_mono" -> "mono"; "secure/accessibility_display_daltonizer_enabled" -> "colors"; else -> "inversion" })
     }
     def("fontsize", "Taille du texte", Cat.DEVICE, "text_fields", "Régler la taille du texte à {p} %", num("p", "Taille", "100"), needs = listOf(Access.WRITE)) { Settings.System.putFloat(c.contentResolver, Settings.System.FONT_SCALE, (n("p") / 100).toFloat().coerceIn(.5f, 2f)); null }
-    def("setting", "Réglage Android avancé", Cat.DEVICE, "tune", "Mettre {key} à {value} dans {table}", opt("table", "Table", "secure" to "secure", "global" to "global", "system" to "system"), txt("key", "Clé"), txt("value", "Valeur"), needs = secure, kw = "settings put") { Shell.setting(c, o("table"), need("key", "La clé"), s("value")); null }
+    def("setting", "Réglage Android avancé", Cat.DEVICE, "tune", "Mettre {key} à {value}", txt("key", "Clé"), txt("value", "Valeur"), needs = listOf(Access.WRITE), kw = "settings put system") {
+        if (o("table") in setOf("secure", "global")) throw IllegalStateException("Android réserve la table « ${o("table")} » au système")
+        try { if (!Settings.System.putString(c.contentResolver, need("key", "La clé"), s("value"))) throw IllegalStateException("Android a refusé ce réglage") } catch (e: IllegalArgumentException) { throw IllegalStateException("Android n'autorise pas les apps à changer « ${s("key")} »") }; null
+    }
     def("lock", "Verrouiller l'écran", Cat.DEVICE, "lock", "Verrouiller l'écran", needs = listOf(Access.A11Y)) { A11y.need().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN); null }
     def("global", "Action système", Cat.DEVICE, "touch_app", "Ouvrir {what}", opt("what", "Quoi", "2" to "l'écran d'accueil", "1" to "l'écran précédent", "3" to "les apps récentes", "4" to "les notifications", "5" to "les réglages rapides", "6" to "le menu Marche/Arrêt", "7" to "l'écran partagé"), needs = listOf(Access.A11Y), kw = "retour accueil") { A11y.need().performGlobalAction(o("what").toInt()); Thread.sleep(400); null }
     def("tap", "Toucher un élément à l'écran", Cat.DEVICE, "touch_app", "Toucher {text}", txt("text", "Texte affiché"), num("wait", "Attendre au plus (secondes)", "5"), needs = listOf(Access.A11Y), kw = "appuyer bouton clic") {
@@ -91,30 +92,30 @@ internal fun device() {
         when (o("what")) {
             "android" -> Build.VERSION.RELEASE; "width" -> c.resources.displayMetrics.widthPixels.toDouble(); "height" -> c.resources.displayMetrics.heightPixels.toDouble()
             "dark" -> c.resources.configuration.isNightModeActive; "ringer" -> listOf("silencieux", "vibreur", "sonnerie")[c.getSystemService(AudioManager::class.java).ringerMode]
-            "locked" -> c.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked; "app" -> A11y.need().current?.let { Sys.appName(c, it) }
+            "locked" -> c.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked; "app" -> app.declic.auto.Front.now(c)?.let { Sys.appName(c, it) }
             else -> "${Build.MANUFACTURER} ${Build.MODEL}"
         }
     }
-    def("power", "Redémarrer ou éteindre", Cat.DEVICE, "power_settings_new", "{what} le téléphone", opt("what", "Quoi", "reboot" to "Redémarrer", "shutdown" to "Éteindre"), needs = SHZ) { Shell.must(if (o("what") == "shutdown") "svc power shutdown" else "svc power reboot"); null }
+    def("power", "Redémarrer ou éteindre", Cat.DEVICE, "power_settings_new", "{what} le téléphone", opt("what", "Quoi", "reboot" to "Redémarrer", "shutdown" to "Éteindre"), needs = listOf(Access.A11Y)) {
+        val off = o("what") == "shutdown"; val l = listOfNotNull(Panels.text(c, "com.android.systemui", if (off) "global_action_power_off" else "global_action_restart"), Panels.text(c, "android", if (off) "global_action_power_off" else "global_action_restart"), if (off) "Éteindre" else "Redémarrer").distinct()
+        A11y.need().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG); val end = System.currentTimeMillis() + 5000
+        do { Thread.sleep(300); if (System.currentTimeMillis() > end) throw IllegalStateException("Le menu Marche/Arrêt ne propose pas « ${l.first()} »") } while (l.none { A11y.need().tap(it, "com.android.systemui") }); null
+    }
     def("wallpaper", "Définir le fond d'écran", Cat.DEVICE, "image", "Mettre {img} sur {where}", txt("img", "Image"), opt("where", "Où", "3" to "les deux écrans", "1" to "l'écran d'accueil", "2" to "l'écran verrouillé")) { WallpaperManager.getInstance(c).setBitmap(Images.load(c, v("img")), null, true, o("where").toInt()); null }
 
     // Réseau
-    def("hotspot", "Partage de connexion", Cat.NET, "wifi_tethering", "{state} le partage de connexion Wi-Fi", opt("state", "État", "on" to "activer", "off" to "désactiver"), needs = SHZ, kw = "hotspot point d'accès modem réunion") { Shell.hotspot(o("state") != "off"); null }
-    def("datasim", "SIM de données mobiles", Cat.NET, "sim_card", "Utiliser {sim} pour les données mobiles", par("sim", "SIM", PT.SIM), needs = listOf(Access.SHIZUKU, Access.PHONE), kw = "données pro perso esim double ligne") {
-        val id = id("sim").toIntOrNull() ?: throw IllegalArgumentException("Choisissez une SIM")
-        if (Sys.sims(c).none { it.first == id }) throw IllegalStateException("La SIM « ${Packed.label(o("sim"))} » n'est pas active")
-        Shell.dataSim(id); null
+    def("hotspot", "Partage de connexion", Cat.NET, "wifi_tethering", "{state} le partage de connexion Wi-Fi", state, guided = true, kw = "hotspot point d'accès modem réunion") { panel("hotspot") }
+    def("datasim", "SIM de données mobiles", Cat.NET, "sim_card", "Utiliser {sim} pour les données mobiles", par("sim", "SIM", PT.SIM), needs = listOf(Access.PHONE), guided = true, kw = "données pro perso esim double ligne") {
+        val id = id("sim").toIntOrNull() ?: throw IllegalArgumentException("Choisissez une SIM"); val n = Packed.label(o("sim"))
+        if (Sys.sims(c).none { it.first == id }) throw IllegalStateException("La SIM « $n » n'est pas active")
+        Panels.sim(c, id, n); null
     }
-    @android.annotation.SuppressLint("MissingPermission") // accès Shizuku, erreurs affichées
-    def("data", "Données mobiles", Cat.NET, "cell_tower", "{state} les données mobiles", state, needs = SHZ) { Shell.must("svc data ${if (want { c.getSystemService(android.telephony.TelephonyManager::class.java).isDataEnabled }) "enable" else "disable"}"); null }
-    def("wifi", "Wi-Fi", Cat.NET, "wifi", "{state} le Wi-Fi", state, needs = SHZ) { Shell.must("svc wifi ${if (want { c.getSystemService(android.net.wifi.WifiManager::class.java).isWifiEnabled }) "enable" else "disable"}"); null }
-    def("bluetooth", "Bluetooth", Cat.NET, "bluetooth", "{state} le Bluetooth", state, needs = SHZ) {
-        val e = want { c.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter?.isEnabled == true }; val w = if (e) "enable" else "disable"
-        if (Shell.exec("cmd bluetooth_manager $w").code != 0) Shell.must("svc bluetooth $w"); null
-    }
-    def("airplane", "Mode avion", Cat.NET, "flight", "{state} le mode avion", state, needs = SHZ) { Shell.must("cmd connectivity airplane-mode ${if (want { Sys.airplane(c) }) "enable" else "disable"}"); null }
-    def("nfc", "NFC", Cat.NET, "nfc", "{state} le NFC", state, needs = SHZ) { Shell.must("svc nfc ${if (want { android.nfc.NfcAdapter.getDefaultAdapter(c)?.isEnabled == true }) "enable" else "disable"}"); null }
-    def("gps", "Localisation", Cat.NET, "location_on", "{state} la localisation", state, needs = SHZ, kw = "gps") { Shell.must("cmd location set-location-enabled ${want { c.getSystemService(android.location.LocationManager::class.java).isLocationEnabled }}"); null }
+    def("data", "Données mobiles", Cat.NET, "cell_tower", "{state} les données mobiles", state, guided = true) { Panels.data(c, o("state")); null }
+    def("wifi", "Wi-Fi", Cat.NET, "wifi", "{state} le Wi-Fi", state, guided = true) { panel("wifi") }
+    def("bluetooth", "Bluetooth", Cat.NET, "bluetooth", "{state} le Bluetooth", state, needs = listOf(Access.BLUETOOTH), guided = true) { Panels.bluetooth(c, o("state")); null }
+    def("airplane", "Mode avion", Cat.NET, "flight", "{state} le mode avion", state, guided = true) { panel("airplane") }
+    def("nfc", "NFC", Cat.NET, "nfc", "{state} le NFC", state, guided = true) { panel("nfc") }
+    def("gps", "Localisation", Cat.NET, "location_on", "{state} la localisation", state, guided = true, kw = "gps") { panel("gps") }
     def("wireguard", "Tunnel VPN WireGuard", Cat.NET, "key_vertical", "{state} le tunnel {name}", opt("state", "État", "UP" to "activer", "DOWN" to "désactiver"), txt("name", "Nom du tunnel"), needs = listOf(Access.WIREGUARD), kw = "vpn") {
         c.sendBroadcast(Intent("com.wireguard.android.action.SET_TUNNEL_${o("state")}").setPackage("com.wireguard.android").putExtra("tunnel", need("name", "Le nom du tunnel"))); null
     }
@@ -123,7 +124,7 @@ internal fun device() {
 
     // Apps
     def("open", "Ouvrir une app", Cat.APPS, "apps", "Ouvrir {app}", par("app", "App", PT.APP), needs = listOf(Access.OVERLAY), kw = "lancer application") { Sys.start(c, c.packageManager.getLaunchIntentForPackage(id("app")) ?: throw IllegalStateException("${Packed.label(o("app")).ifBlank { "L'app" }} n'est pas installée ou pas choisie")); null }
-    def("kill", "Quitter une app", Cat.APPS, "close", "Quitter {app}", par("app", "App", PT.APP), needs = SHZ, kw = "fermer forcer arrêt") { val p = id("app"); if (!p.matches(Regex("[\\w.]+"))) throw IllegalArgumentException("Choisissez une app"); Shell.must("am force-stop $p"); null }
+    def("kill", "Quitter une app", Cat.APPS, "close", "Quitter {app}", par("app", "App", PT.APP), guided = true, kw = "fermer forcer arrêt") { val p = id("app"); if (!p.matches(Regex("[\\w.]+"))) throw IllegalArgumentException("Choisissez une app"); Panels.forceStop(c, p, Sys.appName(c, p)); null }
     def("intent", "Envoyer un intent", Cat.APPS, "terminal", "Envoyer {action} comme {kind}", opt("kind", "Type", "activity" to "écran", "broadcast" to "diffusion"), txt("action", "Action", "android.intent.action.VIEW"), txt("data", "Données (URI)"), txt("pkg", "Paquet"), txt("cls", "Classe"), txt("mime", "Type MIME"), par("extras", "Extras", PT.DICT), kw = "avancé tasker") {
         val i = Intent(s("action").ifBlank { null }); val d = s("data").ifBlank { null }?.let { Uri.parse(it) }; val m = s("mime").ifBlank { null }
         if (d != null && m != null) i.setDataAndType(d, m) else if (d != null) i.data = d else if (m != null) i.type = m
@@ -131,7 +132,7 @@ internal fun device() {
         dict("extras").forEach { (k, x) -> when (x) { is Boolean -> i.putExtra(k, x); is Double -> if (x == Math.rint(x)) i.putExtra(k, x.toInt()) else i.putExtra(k, x); else -> i.putExtra(k, Values.text(x)) } }
         if (o("kind") == "broadcast") c.sendBroadcast(i) else Sys.start(c, i); null
     }
-    def("shell", "Commande shell", Cat.APPS, "terminal", "Exécuter {cmd}", txt("cmd", "Commande"), needs = SHZ, kw = "adb script terminal") { Shell.must(need("cmd", "La commande")) }
+    def("shell", "Commande shell", Cat.APPS, "terminal", "Exécuter {cmd}", txt("cmd", "Commande"), kw = "script terminal") { Sys.shell(need("cmd", "La commande"), run) }
 
     // Médias
     def("media", "Contrôler la lecture", Cat.MEDIA, "play_arrow", "{op}", opt("op", "Commande", "85" to "Lecture ou pause", "126" to "Lecture", "127" to "Pause", "87" to "Titre suivant", "88" to "Titre précédent", "90" to "Avance rapide", "89" to "Retour rapide", "86" to "Arrêter"), kw = "musique pause suivant") {
@@ -151,10 +152,4 @@ internal fun device() {
         Sys.start(c, Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, (n("n") * o("unit").toInt()).toInt()).putExtra(AlarmClock.EXTRA_MESSAGE, s("label")).putExtra(AlarmClock.EXTRA_SKIP_UI, true)); null
     }
     def("nextalarm", "Obtenir la prochaine alarme", Cat.PLACE, "alarm", "Obtenir la prochaine alarme", kw = "réveil") { c.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock?.let { java.time.Instant.ofEpochMilli(it.triggerTime).atZone(java.time.ZoneId.systemDefault()) } }
-}
-
-private fun toggleSetting(a: Args, table: String, key: String): Any? {
-    val r = a.c.contentResolver
-    val on = when (a.o("state")) { "off" -> false; "toggle" -> (if (table == "system") Settings.System.getInt(r, key, 0) else Settings.Secure.getInt(r, key, 0)) != 1; else -> true }
-    Shell.setting(a.c, table, key, if (on) "1" else "0"); return null
 }

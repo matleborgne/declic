@@ -27,7 +27,7 @@ object Triggers {
         t("place", "Arrivée ou départ", "location_on", "Quand {ev} {place}", c("ev", "Événement", "in" to "j'arrive à", "out" to "je quitte"), Param("place", "Lieu", PT.PLACE), x("from", "Pas avant", "08:00"), x("to", "Pas après", "20:00"), needs = listOf(Access.LOCATION, Access.LOCATION_BG))
         t("car", "Android Auto", "directions_car", "Quand Android Auto {ev}", link)
         t("bt", "Bluetooth", "bluetooth", "Quand {dev} {ev}", Param("dev", "Appareil", PT.BT), link, needs = listOf(Access.BLUETOOTH))
-        t("app", "App", "apps", "Quand {app} {ev}", Param("app", "App", PT.APP), c("ev", "Événement", "on" to "s'ouvre", "off" to "se ferme"), needs = listOf(Access.A11Y, Access.OVERLAY))
+        t("app", "App", "apps", "Quand {app} {ev}", Param("app", "App", PT.APP), c("ev", "Événement", "on" to "s'ouvre", "off" to "se ferme"), needs = listOf(Access.USAGE, Access.OVERLAY))
         t("wifi", "Wi-Fi", "wifi", "Quand le Wi-Fi {ssid} {ev}", x("ssid", "Réseau (vide = tous)"), link, needs = listOf(Access.LOCATION, Access.LOCATION_BG))
         t("notif", "Notification", "notifications", "Quand {app} envoie une notification contenant {text}", Param("app", "App", PT.APP), x("text", "Texte (vide = toutes)"), needs = listOf(Access.NOTIF))
         t("sms", "SMS", "sms", "Quand je reçois un SMS de {from} contenant {text}", x("from", "Numéro (vide = tous)"), x("text", "Texte (vide = tous)"), needs = listOf(Access.SMS_RECV))

@@ -171,7 +171,7 @@ class CoreService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
-        foreground(); return START_STICKY
+        foreground(); Front.watch(this); return START_STICKY
     }
 
     private fun foreground() {
@@ -193,8 +193,8 @@ class CoreService : Service() {
                 PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> { val s = c.getSystemService(PowerManager::class.java).isPowerSaveMode; if (s != saver) { saver = s; Core.state(c, "saver", s) } }
                 Intent.ACTION_AIRPLANE_MODE_CHANGED -> Core.state(c, "airplane", i.getBooleanExtra("state", false))
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> { val d = dndOn(); if (d != dnd) { dnd = d; Core.state(c, "dnd", d) } }
-                Intent.ACTION_SCREEN_ON -> Core.on(c, "screen") { it["ev"] == "on" }
-                Intent.ACTION_SCREEN_OFF -> Core.on(c, "screen") { it["ev"] == "off" }
+                Intent.ACTION_SCREEN_ON -> { Front.watch(c); Core.on(c, "screen") { it["ev"] == "on" } }
+                Intent.ACTION_SCREEN_OFF -> { Front.stop(); Core.on(c, "screen") { it["ev"] == "off" } }
                 Intent.ACTION_USER_PRESENT -> Core.on(c, "screen") { (it["ev"] ?: "unlock") == "unlock" }
                 Intent.ACTION_HEADSET_PLUG -> { val on = i.getIntExtra("state", 0) == 1; val w = headset; headset = on; if (!isInitialStickyBroadcast && w != on) Core.state(c, "headset", on) }
                 BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
@@ -253,7 +253,7 @@ class CoreService : Service() {
     private var carRx: BroadcastReceiver? = null
 
     override fun onDestroy() {
-        me = null
+        me = null; Front.stop()
         unregisterReceiver(rx); carRx?.let { unregisterReceiver(it) }; getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(net)
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(input); contentResolver.unregisterContentObserver(shots); super.onDestroy()
     }

@@ -17,7 +17,6 @@ class DeclicApp : Application() {
     override fun onCreate() {
         super.onCreate()
         app = this
-        // Le service Shizuku charge aussi nos classes, mais dans un processus sans Application.
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_BG, "Automatisations actives", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
         nm.createNotificationChannel(NotificationChannel(CH_MSG, "Messages des raccourcis", NotificationManager.IMPORTANCE_DEFAULT))

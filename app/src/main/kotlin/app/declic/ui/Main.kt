@@ -18,27 +18,19 @@ import app.declic.core.Shortcut
 import app.declic.core.newId
 import app.declic.sys.Access
 import app.declic.sys.Gallery
-import app.declic.sys.Shell
 import app.declic.sys.Store
-import rikka.shizuku.Shizuku
 
 class MainActivity : Screen() {
     private var tab = 0; private var query = ""; private var folder = ""; private lateinit var body: FrameLayout; private lateinit var nav: LinearLayout
-    private val grant = Shizuku.OnRequestPermissionResultListener { _, r -> if (r == 0) unlock(); runOnUiThread { draw() } }
-    private val alive = Shizuku.OnBinderReceivedListener { runOnUiThread { if (tab == 3) draw() } }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); tab = b?.getInt("tab") ?: intent.getIntExtra("tab", 0); body = FrameLayout(this); nav = row { setBackgroundColor(getColor(R.color.card)); insets(top = false) }
-        setContentView(col { setBackgroundColor(getColor(R.color.bg)); addView(body, lp(M, 0, 1f)); addView(nav, lp(M, W)) }); Shizuku.addRequestPermissionResultListener(grant); Shizuku.addBinderReceivedListenerSticky(alive)
+        setContentView(col { setBackgroundColor(getColor(R.color.bg)); addView(body, lp(M, 0, 1f)); addView(nav, lp(M, W)) })
     }
-    override fun onDestroy() { Shizuku.removeRequestPermissionResultListener(grant); Shizuku.removeBinderReceivedListener(alive); super.onDestroy() }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab) }
     override fun onResume() { super.onResume(); draw(); Core.sync(this) }
     override fun onRequestPermissionsResult(r: Int, p: Array<String>, g: IntArray) { super.onRequestPermissionsResult(r, p, g); draw() }
     @Deprecated("") override fun onBackPressed() { if (tab != 0) { tab = 0; draw() } else super.onBackPressed() }
-
-    /** Une fois autorisé, Shizuku accorde à l'app le droit durable d'écrire les réglages sécurisés. */
-    private fun unlock() = Thread { try { Shell.exec("pm grant $packageName android.permission.WRITE_SECURE_SETTINGS") } catch (_: Exception) {} }.start()
 
     private fun draw() {
         nav.removeAllViews(); listOf("widgets" to "Raccourcis", "schedule" to "Automatisations", "auto_awesome" to "Galerie", "settings" to "Réglages").forEachIndexed { i, (ic, t) -> val on = i == tab; val c = if (on) R.color.accent_text else R.color.text2
@@ -88,10 +80,9 @@ class MainActivity : Screen() {
     }
 
     private fun LinearLayout.settings() {
-        title("Réglages"); addView(section("Autorisations")); val st = Shell.state(context)
+        title("Réglages"); addView(section("Autorisations"))
         addView(card {
-            val sub = when (st) { Shell.State.READY -> "Prêt"; Shell.State.DENIED -> "Lancé, à autoriser pour Déclic"; Shell.State.STOPPED -> "Installé mais arrêté : ouvrez Shizuku et démarrez-le"; Shell.State.ABSENT -> "Non installé. Facultatif : partage de connexion, SIM de données, Wi-Fi, Bluetooth, mode avion" }
-            (listOf(Access.SHIZUKU) + Access.entries.filter { it != Access.SHIZUKU && it.perms.none { p -> p.startsWith("com.wireguard") } }).forEachIndexed { i, x -> if (i > 0) addView(line()); val ok = x.granted(context); addView(item(x.label, if (x == Access.SHIZUKU) sub else x.why, trail = if (ok) iconView("check", getColor(R.color.accent_text)) else label("Autoriser", 14f, R.color.accent_text, true)) { if (!ok) x.request(this@MainActivity) }.apply { contentDescription = "${x.label}. ${if (ok) "Autorisé" else "Non autorisé"}" }) }
+            Access.entries.filter { it.perms.none { p -> p.startsWith("com.wireguard") } }.forEachIndexed { i, x -> if (i > 0) addView(line()); val ok = x.granted(context); addView(item(x.label, x.why, trail = if (ok) iconView("check", getColor(R.color.accent_text)) else label("Autoriser", 14f, R.color.accent_text, true)) { if (!ok) x.request(this@MainActivity) }.apply { contentDescription = "${x.label}. ${if (ok) "Autorisé" else "Non autorisé"}" }) }
         })
         addView(label("Réglage grisé ? Ouvrez la fiche de l'app Déclic, menu ⋮, puis « Autoriser les paramètres restreints ».", 13.5f, R.color.text2).apply { pad(6, 10, 6, 0); setOnClickListener { startActivity(Access.details(context)) } })
         addView(section("Réglages rapides")); addView(card { Tiles.classes.indices.forEach { n -> if (n > 0) addView(line()); val s = Tiles.get(context, n); addView(item("Tuile ${n + 1}", s?.name ?: "Libre", iconView(s?.icon ?: "toggle_on", getColor(R.color.text2))) { menu("Tuile ${n + 1}", *(Store.all(context).map { x -> Triple(x.icon, x.name) { Store.prefs(context).edit().putString("tile_$n", x.id).apply(); Tiles.refresh(context); draw() } } + Triple("block", "Libérer") { Store.prefs(context).edit().remove("tile_$n").apply(); Tiles.refresh(context); draw() }).take(14).toTypedArray()) }) } })

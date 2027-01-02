@@ -71,6 +71,16 @@ object Sys {
 
     fun airplane(c: Context) = Settings.Global.getInt(c.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
 
+    /** Commande lancée avec les droits ordinaires de Déclic, jamais ceux du débogage. */
+    fun shell(cmd: String, run: Run): String {
+        val p = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start(); p.outputStream.close()
+        val out = CompletableFuture.supplyAsync { p.inputStream.bufferedReader().use { r -> val b = CharArray(200_000); var n = 0; while (n < b.size) { val k = r.read(b, n, b.size - n); if (k < 0) break; n += k }; String(b, 0, n) } }
+        try { val end = System.currentTimeMillis() + 30_000; while (!p.waitFor(100, TimeUnit.MILLISECONDS) && !out.isDone) { run.checkCancelled(); if (System.currentTimeMillis() > end) throw IllegalStateException("La commande n'a pas répondu en 30 secondes") }
+            val t = out.get(5, TimeUnit.SECONDS).trim(); p.destroy(); val code = if (p.waitFor(2, TimeUnit.SECONDS)) p.exitValue() else 0
+            if (code != 0 && code != 143) throw IllegalStateException(t.lines().firstOrNull { it.isNotBlank() }?.take(200) ?: "La commande a échoué ($code)"); return t
+        } finally { p.destroyForcibly() }
+    }
+
     /** Identifiant de ligne → nom affiché, pour chaque SIM ou eSIM active. */
     fun sims(c: Context): List<Pair<Int, String>> = try {
         (c.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList ?: emptyList()).map { s ->
