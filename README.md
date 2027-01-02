@@ -14,42 +14,69 @@ Une app installée dans un profil GrapheneOS ne voit que les apps de ce profil :
 
 ## Les trois usages de départ
 
-**Mode réunion.** Ouvrez le raccourci et touchez « SIM » pour choisir la SIM pro. Dans « Fin de réunion », choisissez la SIM habituelle. Le silencieux demande l'accès « Ne pas déranger ». Le partage de connexion et le choix de la SIM demandent Shizuku (voir plus bas). Maintenez une tuile appuyée ou ajoutez le widget pour tout lancer depuis l'accueil ; six tuiles sont aussi disponibles dans les Réglages rapides.
+**Mode réunion.** Ouvrez le raccourci et touchez « SIM » pour choisir la SIM pro. Dans « Fin de réunion », choisissez la SIM habituelle. Le silencieux demande l'accès « Ne pas déranger » et s'active tout seul. Pour la SIM et le partage de connexion, Déclic ouvre l'écran voulu et vous faites le geste (voir plus bas). Maintenez une tuile appuyée ou ajoutez le widget pour tout lancer depuis l'accueil ; six tuiles sont aussi disponibles dans les Réglages rapides.
 
 **En voiture.** Touchez « Appareil » et choisissez le Bluetooth de la voiture, choisissez l'app à ouvrir, puis activez l'automatisation. Un déclencheur « Android Auto » existe aussi.
 
-**À l'ouverture d'une app.** Choisissez l'app, puis activez l'automatisation. Il faut activer le service d'accessibilité de Déclic.
+**À l'ouverture d'une app.** Choisissez l'app, puis activez l'automatisation. Déclic demande l'« accès à l'utilisation des apps » : il apprend quelle app s'ouvre, mais ne voit rien de son contenu. La réaction prend une à deux secondes.
 
-## Shizuku, pour ce qu'Android réserve au système
+## Ce qu'Android réserve au système
 
-Android interdit aux apps ordinaires d'allumer le partage de connexion, de changer la SIM de données, de couper le Wi-Fi, le Bluetooth ou le mode avion. [Shizuku](https://github.com/RikkaApps/Shizuku) (gratuit, sans root) donne à Déclic les mêmes droits qu'un ordinateur branché en mode débogage.
+Android interdit aux apps ordinaires d'allumer le partage de connexion, de changer la SIM de données, de couper le Wi-Fi ou le mode avion. Déclic ne contourne pas cette règle : ni Shizuku, ni débogage, ni root. Deux façons de faire, au choix.
 
-1. Installez Shizuku, puis démarrez-le par « débogage sans fil » en suivant ses instructions.
-2. Dans Déclic > Réglages, touchez « Shizuku » et acceptez.
-3. Après un redémarrage du téléphone, il faut en général relancer Shizuku.
+**Un geste (par défaut).** Le raccourci ouvre directement le bon écran des Paramètres. Vous touchez l'interrupteur, Déclic voit que l'état a changé, referme l'écran et passe à l'action suivante. Comptez un geste par réglage, et deux pour la SIM (ouvrir la liste, choisir). Aucun accès sensible n'est nécessaire.
 
-**À savoir :** laisser le débogage et Shizuku actifs affaiblit la sécurité du téléphone, ce que GrapheneOS cherche justement à éviter. C'est facultatif. Sans Shizuku, le modèle « Partage de connexion sans Shizuku » appuie sur la tuile du système à votre place ; adaptez-y le nom exact de la tuile.
+**Sans geste (facultatif).** Si vous activez le service d'accessibilité de Déclic, il touche l'interrupteur à votre place quand Android le permet. Dans ce cas précis, il n'agit que sur l'écran des Paramètres qu'il vient d'ouvrir. C'est toutefois un accès puissant, qui permet de lire et de toucher tout l'écran : GrapheneOS [déconseille](https://grapheneos.org/usage#accessibility) de l'accorder à une app tierce quand on peut s'en passer.
+
+| Action | Sans accès sensible | Avec le service d'accessibilité |
+|---|---|---|
+| Silencieux, volume, luminosité, rotation, lampe, apps, musique, SMS, web, fichiers… | automatique | automatique |
+| Ouverture d'une app, voiture, lieu, heure, Wi-Fi, batterie (déclencheurs) | automatique | automatique |
+| Partage de connexion, données mobiles, localisation, économiseur de batterie | un geste | automatique |
+| Wi-Fi, mode avion, choix de la SIM de données (Android 15 et plus) | un geste | un geste |
+| Bluetooth, NFC | un geste | automatique en principe, pas encore essayé |
+| Apparence sombre, éclairage nocturne, écran toujours actif, réglages d'accessibilité, arrêt forcé d'une app | un geste | automatique en principe, pas encore essayé |
+| Verrouiller l'écran, capture, lire ou toucher l'écran, redémarrer, éteindre | impossible | automatique |
+
+Android cache volontairement l'interrupteur du Wi-Fi aux services qui ne sont pas de vrais outils d'accessibilité. Déclic pourrait se déclarer comme tel pour passer outre. Il ne le fait pas : ce serait faux, et cela affaiblirait cette protection.
+
+Si le téléphone est verrouillé, une notification attend votre déverrouillage avant d'ouvrir l'écran.
+
+**Perdu par rapport à la version avec Shizuku :** les commandes shell ont les droits ordinaires de Déclic, et « Réglage Android avancé » se limite aux réglages qu'Android ouvre aux apps.
+
+**Si vous aviez installé Shizuku pour Déclic,** vous pouvez le désinstaller, puis désactiver le débogage sans fil et les options pour développeurs.
 
 ## Particularités de GrapheneOS
 
-- **Redémarrage automatique.** GrapheneOS redémarre un téléphone resté longtemps verrouillé. Shizuku s'arrête alors, et il faut le relancer.
+- **Redémarrage automatique.** GrapheneOS redémarre un téléphone resté longtemps verrouillé. Les automatisations reprennent au premier déverrouillage.
 - **Bluetooth coupé après un délai.** Si cette option est activée, la voiture ne sera pas détectée. Désactivez-la ou allongez le délai.
-- **Accès « Réseau ».** Il couvre aussi les échanges internes au téléphone : laissez-le à Shizuku, qui en a probablement besoin pour le débogage sans fil.
 - **Android Auto** fonctionne avec Google Play isolé, après activation de ses options dédiées dans les paramètres de GrapheneOS.
 
 Source : [guide](https://grapheneos.org/usage) et [fonctions](https://grapheneos.org/features) de GrapheneOS.
 
 ## Ce qui a été essayé
 
-Dans un émulateur Android 14 : installation, écrans, automatisations (ouverture d'une app, heure, batterie faible, chargeur débranché, mode avion), silencieux, luminosité, notification, ouverture d'une app en arrière-plan. Le code du partage de connexion y a aussi fonctionné, lancé avec les mêmes droits que Shizuku mais sans Shizuku lui-même.
+Dans un émulateur Android 17, avec cette version :
 
-Pas encore essayé : un vrai téléphone, GrapheneOS, Shizuku, le passage d'une SIM à l'autre, le Bluetooth de la voiture, Android Auto, NFC, les SMS, le widget et les tuiles.
+| Essai | Sans accès sensible | Avec le service d'accessibilité |
+|---|---|---|
+| Mode réunion : silencieux, données mobiles coupées, partage de connexion activé | réussi, deux gestes | réussi, aucun geste |
+| Partage de connexion | réussi | réussi |
+| Données mobiles | réussi | réussi |
+| Localisation, économiseur de batterie (activer) | non essayé seul | réussi |
+| Mode avion (activer) | réussi avec un geste | reste à un geste |
+| Wi-Fi | l'écran s'ouvre | reste à un geste |
+| Automatisation à l'ouverture d'une app, avec l'« accès à l'utilisation des apps » | réussi, puis retour à l'app | non essayé |
+
+Une version précédente avait aussi été essayée dans un émulateur Android 14 : heure, batterie faible, chargeur débranché, luminosité, notification, ouverture d'une app en arrière-plan.
+
+Pas encore essayé : un vrai téléphone, GrapheneOS, deux SIM et le passage de l'une à l'autre, le Bluetooth de la voiture, Android Auto, NFC, les SMS, le widget, les tuiles, et les actions qui exigent le service d'accessibilité (verrouiller, capture, redémarrer).
 
 ## Limites
 
-- La SIM de données et le partage de connexion passent par des fonctions internes d'Android : une mise à jour du système peut les casser.
+- Les gestes automatiques cherchent l'interrupteur à l'écran : si une mise à jour déplace un réglage, l'écran reste ouvert et vous faites le geste.
 - L'écran d'Android Auto ne peut pas afficher Déclic. L'app se contente de réagir à la voiture.
-- Sur Android 17, la « Protection avancée » bloque le service d'accessibilité des apps comme celle-ci.
+- Sur Android 17, la « Protection avancée » bloque le service d'accessibilité des apps comme celle-ci. Le mode « un geste » n'en dépend pas.
 - Pas encore présents : création d'un raccourci par une phrase, import des raccourcis Apple, synchronisation, dictée, traduction, lecture de texte dans une image, santé, vidéo et GIF, SSH.
 
 ## Compiler
@@ -76,5 +103,5 @@ Ce fichier et la clé sont exclus par `.gitignore`. Ne les publiez jamais, et ga
 | `core` | Valeurs, calculs, structure d'un raccourci, exécution |
 | `actions` | Les actions. En ajouter une = un seul appel à `def(…)` |
 | `auto` | Déclencheurs, services d'écoute |
-| `sys` | Stockage, autorisations, Shizuku, galerie |
+| `sys` | Stockage, autorisations, écrans du système (`Panels`), galerie |
 | `ui` | Écrans, widget, tuiles |

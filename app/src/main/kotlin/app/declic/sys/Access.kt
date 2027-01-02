@@ -2,6 +2,7 @@ package app.declic.sys
 
 import android.Manifest
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
@@ -20,9 +21,9 @@ enum class Access(val label: String, val why: String, val perms: List<String> = 
     OVERLAY("Affichage par-dessus les autres apps", "Ouvrir une app ou poser une question depuis une automatisation"),
     DND("Ne pas déranger", "Mode silencieux et Ne pas déranger"),
     WRITE("Modifier les paramètres système", "Luminosité et rotation de l'écran"),
-    A11Y("Service d'accessibilité", "Détecter l'ouverture des apps, verrouiller l'écran, lire ou toucher l'écran"),
+    USAGE("Accès à l'utilisation des apps", "Savoir quelle app s'ouvre, sans rien voir de son contenu"),
+    A11Y("Service d'accessibilité", "Facultatif et puissant : toucher, lire ou verrouiller l'écran à votre place"),
     NOTIF("Accès aux notifications", "Déclencher sur une notification, lire la musique en cours"),
-    SHIZUKU("Shizuku", "Partage de connexion, SIM de données, Wi-Fi, Bluetooth, mode avion…"),
     LOCATION("Position", "Position actuelle, météo, lever du soleil", listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
     LOCATION_BG("Position en arrière-plan", "Arrivée, départ et nom du réseau Wi-Fi", listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)),
     BLUETOOTH("Appareils à proximité", "Connexion à la voiture, au casque…", listOf(Manifest.permission.BLUETOOTH_CONNECT)),
@@ -43,13 +44,13 @@ enum class Access(val label: String, val why: String, val perms: List<String> = 
         WRITE -> Settings.System.canWrite(c)
         A11Y -> enabledIn(c, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, A11y::class.java)
         NOTIF -> c.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(c, NotifListener::class.java))
-        SHIZUKU -> Shell.ready()
+        USAGE -> usage(c) || A11Y.granted(c)
         BATTERY -> c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
         else -> perms.all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
     }
 
     /** L'accès demande un passage par les Paramètres, souvent bloqué d'abord pour une app installée hors magasin. */
-    val restricted get() = this == A11Y || this == NOTIF || this == OVERLAY
+    val restricted get() = this == A11Y || this == USAGE || this == NOTIF || this == OVERLAY
 
     fun request(a: Activity) {
         val pkg = Uri.parse("package:${a.packageName}")
@@ -59,7 +60,7 @@ enum class Access(val label: String, val why: String, val perms: List<String> = 
             WRITE -> open(a, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg))
             A11Y -> open(a, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             NOTIF -> open(a, Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(a, NotifListener::class.java).flattenToString()))
-            SHIZUKU -> Shell.request(a)
+            USAGE -> { val i = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS); open(a, if (Intent(i).setData(pkg).resolveActivity(a.packageManager) != null) i.setData(pkg) else i) }
             BATTERY -> open(a, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
             LOCATION_BG -> if (!LOCATION.granted(a)) LOCATION.request(a) else ask(a)
             else -> ask(a)
@@ -74,6 +75,8 @@ enum class Access(val label: String, val why: String, val perms: List<String> = 
     }
 
     companion object {
+        /** L'accès lui-même, sans tenir compte du service d'accessibilité qui peut le remplacer. */
+        fun usage(c: Context) = c.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) == AppOpsManager.MODE_ALLOWED
         fun details(c: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}"))
         private fun open(a: Activity, i: Intent) { try { a.startActivity(i) } catch (_: Exception) { a.startActivity(details(a)) } }
         private fun enabledIn(c: Context, key: String, cls: Class<*>): Boolean =

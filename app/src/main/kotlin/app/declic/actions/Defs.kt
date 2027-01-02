@@ -14,11 +14,11 @@ class Param(val key: String, val label: String, val type: PT, val def: String = 
 }
 
 /** Décrit une action ou un déclencheur : la phrase affichée, ses paramètres et les accès nécessaires. */
-open class Def(val id: String, val title: String, val cat: Cat, val icon: String, val phrase: String, val params: List<Param>, val needs: List<Access>, val keywords: String = "") {
+open class Def(val id: String, val title: String, val cat: Cat, val icon: String, val phrase: String, val params: List<Param>, val needs: List<Access>, val keywords: String = "", /** Passe par un écran du système : un geste de la personne, ou du service d'accessibilité. */ val guided: Boolean = false) {
     fun defaults(into: MutableMap<String, String>) { for (x in params) if (x.key !in into && x.def.isNotEmpty()) into[x.key] = x.def }
 }
 
-class ActionDef(id: String, title: String, cat: Cat, icon: String, phrase: String, params: List<Param>, needs: List<Access>, keywords: String, val run: (Args.() -> Any?)?) : Def(id, title, cat, icon, phrase, params, needs, keywords)
+class ActionDef(id: String, title: String, cat: Cat, icon: String, phrase: String, params: List<Param>, needs: List<Access>, keywords: String, guided: Boolean, val run: (Args.() -> Any?)?) : Def(id, title, cat, icon, phrase, params, needs, keywords, guided)
 
 enum class Cat(val label: String, val color: Long, val icon: String) {
     FLOW("Scripts", 0xFF6B7280, "alt_route"),
@@ -51,9 +51,9 @@ object Registry {
     val all: Map<String, ActionDef> get() { if (actions.isEmpty()) synchronized(this) { if (actions.isEmpty()) { logic(); device(); content() } }; return actions }
     operator fun get(id: String): ActionDef? = all[id]
 
-    internal fun def(id: String, title: String, cat: Cat, icon: String, phrase: String, vararg p: Param, needs: List<Access> = emptyList(), kw: String = "", run: (Args.() -> Any?)? = null) {
+    internal fun def(id: String, title: String, cat: Cat, icon: String, phrase: String, vararg p: Param, needs: List<Access> = emptyList(), guided: Boolean = false, kw: String = "", run: (Args.() -> Any?)? = null) {
         check(id !in actions) { "action en double : $id" }
-        actions[id] = ActionDef(id, title, cat, icon, phrase, p.toList(), needs, kw, run)
+        actions[id] = ActionDef(id, title, cat, icon, phrase, p.toList(), needs, kw, guided, run)
     }
 
     internal fun txt(k: String, l: String, d: String = "", hint: String = "", showIf: Pair<String, Set<String>>? = null) = Param(k, l, PT.TEXT, d, hint = hint, showIf = showIf)
